@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stress Buster</title>
+<style>
+  :root {
+    --display: "Impact", "Arial Black", "Haettenschweiler", sans-serif;
+    --body: "Segoe UI", system-ui, -apple-system, sans-serif;
+    --ink: #1b1030;
+    --yellow: #ffd23f;
+    --red: #ff3b3b;
+    --pink: #ff5fa2;
+    --cyan: #3be8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: var(--body);
+    color: #fff;
+    background: radial-gradient(circle at 50% 30%, #7b2ff7 0%, #4a148c 45%, #1b1030 100%);
+    user-select: none;
+  }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.active { display: flex; }
+
+  /* ---------- Setup ---------- */
+  #screen-setup {
+    flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    background:
+      repeating-conic-gradient(from 0deg at 50% 40%, rgba(255,255,255,.06) 0 10deg, transparent 10deg 20deg),
+      radial-gradient(circle at 50% 40%, #ff7a18 0%, #e5236b 40%, #5b1a9e 75%, #1b1030 100%);
+  }
+  .title {
+    font-family: var(--display); font-size: clamp(48px, 9vw, 110px); letter-spacing: 2px;
+    margin: 0; line-height: .9; color: var(--yellow); text-align: center;
+    -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+    text-shadow: 6px 6px 0 var(--ink);
+    transform: rotate(-3deg);
+    animation: wobble 3s ease-in-out infinite;
+  }
+  @keyframes wobble { 0%,100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(-1deg) scale(1.04); } }
+  .tagline { margin: -6px 0 6px; font-size: 18px; font-weight: 600; opacity: .95; text-shadow: 2px 2px 0 rgba(0,0,0,.35); }
+
+  .drop {
+    width: 230px; height: 230px; border-radius: 50%;
+    border: 5px dashed rgba(255,255,255,.8); background: rgba(0,0,0,.22);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .drop:hover { transform: scale(1.04); }
+  .drop.over { border-color: var(--yellow); box-shadow: 0 0 0 8px rgba(255,210,63,.35), 0 0 40px var(--yellow); transform: scale(1.07); }
+  .drop.has-photo { border: 6px solid var(--ink); box-shadow: 0 0 0 6px var(--yellow), 8px 10px 0 6px rgba(0,0,0,.35); }
+  .drop-hint { font-weight: 700; font-size: 16px; line-height: 1.4; padding: 20px; pointer-events: none; }
+  .drop-hint big { display: block; font-size: 44px; margin-bottom: 4px; }
+  #preview { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  .drop.has-photo #preview { display: block; }
+  .drop.has-photo .drop-hint { display: none; }
+  .change-hint {
+    position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 0 14px; font-size: 13px; font-weight: 700;
+    background: linear-gradient(transparent, rgba(0,0,0,.7)); display: none; pointer-events: none;
+  }
+  .drop.has-photo:hover .change-hint { display: block; }
+  .error { min-height: 22px; margin: -8px 0; color: #fff; font-weight: 700; background: rgba(0,0,0,.35); padding: 2px 12px; border-radius: 8px; visibility: hidden; }
+  .error.show { visibility: visible; }
+
+  .duration { display: flex; gap: 0; border: 4px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 4px 4px 0 var(--ink); }
+  .duration button {
+    font-family: var(--display); font-size: 22px; padding: 8px 22px; border: 0; cursor: pointer;
+    background: #fff; color: var(--ink); letter-spacing: 1px;
+  }
+  .duration button + button { border-left: 4px solid var(--ink); }
+  .duration button.selected { background: var(--cyan); }
+
+  .fight {
+    font-family: var(--display); font-size: 46px; letter-spacing: 3px; padding: 10px 56px;
+    color: #fff; background: var(--red); border: 5px solid var(--ink); border-radius: 18px;
+    box-shadow: 0 8px 0 var(--ink); cursor: pointer; transform: rotate(-2deg);
+    -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
+    transition: transform .1s, box-shadow .1s, filter .2s;
+  }
+  .fight:not(:disabled):hover { transform: rotate(-2deg) scale(1.06); animation: throb .6s ease-in-out infinite; }
+  .fight:not(:disabled):active { transform: rotate(-2deg) translateY(6px); box-shadow: 0 2px 0 var(--ink); }
+  .fight:disabled { filter: grayscale(1) brightness(.8); cursor: not-allowed; }
+  @keyframes throb { 50% { transform: rotate(-2deg) scale(1.1); } }
+  .privacy { font-size: 13px; opacity: .8; margin-top: -6px; }
+
+  /* ---------- Round ---------- */
+  #screen-round { background: #1b1030; cursor: crosshair; }
+  #game { display: block; width: 100%; height: 100%; }
+
+  /* ---------- Results (overlay on top of the round) ---------- */
+  #screen-results {
+    align-items: center; justify-content: center; z-index: 5;
+    background: rgba(20, 6, 36, .55); backdrop-filter: blur(3px);
+    animation: fadein .4s ease-out;
+  }
+  @keyframes fadein { from { opacity: 0; } }
+  .card {
+    width: min(460px, 92vw); padding: 26px 30px 24px; text-align: center; color: var(--ink);
+    background: #fff; border: 5px solid var(--ink); border-radius: 26px; box-shadow: 10px 10px 0 var(--ink);
+    transform: rotate(-1deg); animation: popin .45s cubic-bezier(.2, 1.6, .4, 1);
+  }
+  @keyframes popin { from { transform: rotate(-1deg) scale(.4); opacity: 0; } }
+  .card h2 {
+    font-family: var(--display); font-size: 64px; margin: -4px 0 10px; color: var(--red); letter-spacing: 2px;
+    -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink);
+  }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+  .stat { background: #f2ecff; border: 3px solid var(--ink); border-radius: 14px; padding: 10px 4px; }
+  .stat b { display: block; font-family: var(--display); font-size: 34px; letter-spacing: 1px; }
+  .stat span { font-size: 12px; font-weight: 700; text-transform: uppercase; opacity: .75; }
+  .meter { position: relative; height: 36px; border: 4px solid var(--ink); border-radius: 18px; background: #eee; overflow: hidden; }
+  .meter-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: linear-gradient(90deg, #3be8ff, #7dff6a 45%, #ffd23f 70%, #ff3b3b); }
+  .meter-label { position: relative; font-family: var(--display); font-size: 24px; line-height: 28px; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+  .meter-caption { font-weight: 800; font-size: 13px; letter-spacing: 1px; margin-top: 6px; opacity: .8; }
+  .quip { font-size: 18px; font-weight: 700; margin: 14px 0 4px; min-height: 24px; }
+  .actions { display: none; gap: 12px; justify-content: center; margin-top: 16px; }
+  .btn {
+    font-family: var(--display); font-size: 24px; letter-spacing: 1px; padding: 8px 20px; cursor: pointer;
+    border: 4px solid var(--ink); border-radius: 14px; box-shadow: 0 5px 0 var(--ink); color: var(--ink);
+    transition: transform .1s;
+  }
+  .btn:hover { transform: scale(1.05); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .btn.primary { background: var(--red); color: #fff; -webkit-text-stroke: 1.5px var(--ink); paint-order: stroke fill; }
+  .btn.secondary { background: var(--cyan); }
+  .linkbtn { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; font-size: 15px; opacity: .8; }
+
+  .calm { display: none; flex-direction: column; align-items: center; gap: 26px; text-align: center; }
+  .calm h3 { font-family: var(--display); font-size: 40px; letter-spacing: 2px; margin: 0; font-weight: normal; }
+  .breath {
+    width: 240px; height: 240px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, #9ff3ff 0%, #3be8ff 55%, #1e9fd6 100%);
+    box-shadow: 0 0 60px rgba(59, 232, 255, .6), inset 0 0 30px rgba(255,255,255,.5);
+    transform: scale(.55); transition: transform 4s ease-in-out;
+  }
+  .breath.in { transform: scale(1); }
+  .breath span { font-size: 22px; font-weight: 800; color: var(--ink); }
+
+  #screen-results[data-phase="calm"] .card { display: none; }
+  #screen-results[data-phase="calm"] .calm { display: flex; }
+  #screen-results[data-phase="done"] .actions { display: flex; }
+  #screen-results[data-phase="done"] .card { animation: none; }
+
+  /* ---------- Mute ---------- */
+  #mute {
+    position: fixed; right: 18px; bottom: 18px; z-index: 10;
+    width: 54px; height: 54px; border-radius: 50%; font-size: 26px; line-height: 1;
+    background: #fff; border: 4px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+    cursor: pointer; transition: transform .1s;
+  }
+  #mute:hover { transform: scale(1.08); }
+  #mute:active { transform: translateY(2px); box-shadow: 1px 1px 0 var(--ink); }
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="screen-setup" class="screen active">
+    <h1 class="title">STRESS<br>BUSTER</h1>
+    <p class="tagline">Upload a face. Punch it. Feel better.</p>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Upload a photo">
+      <canvas id="preview" width="460" height="460"></canvas>
+      <div class="drop-hint"><big>📸</big>Click or drop a photo<br>of your nemesis</div>
+      <div class="change-hint">Click to change</div>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="error" id="error">&nbsp;</div>
+    <div class="duration" role="radiogroup" aria-label="Round length">
+      <button type="button" data-sec="30" class="selected" role="radio" aria-checked="true">30 SEC</button>
+      <button type="button" data-sec="60" role="radio" aria-checked="false">60 SEC</button>
+    </div>
+    <button type="button" class="fight" id="fight" disabled>FIGHT!</button>
+    <div class="privacy">🔒 Your photo never leaves this device.</div>
+  </section>
+  <section id="screen-round" class="screen"><canvas id="game"></canvas></section>
+  <section id="screen-results" class="screen" data-phase="stats">
+    <div class="card">
+      <h2>K.O.!</h2>
+      <div class="stats">
+        <div class="stat"><b id="st-punches">0</b><span>Punches</span></div>
+        <div class="stat"><b id="st-pps">0</b><span>Per second</span></div>
+        <div class="stat"><b id="st-combo">0</b><span>Best combo</span></div>
+      </div>
+      <div class="meter"><div class="meter-fill" id="st-meter"></div><span class="meter-label" id="st-pct">0%</span></div>
+      <div class="meter-caption">STRESS RELEASED</div>
+      <p class="quip" id="st-quip">&nbsp;</p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="again">PLAY AGAIN</button>
+        <button type="button" class="btn secondary" id="newphoto">NEW PHOTO</button>
+      </div>
+    </div>
+    <div class="calm">
+      <h3>Now breathe…</h3>
+      <div class="breath" id="breath"><span id="breath-text">Breathe in</span></div>
+      <button type="button" class="linkbtn" id="skip-calm">Skip</button>
+    </div>
+  </section>
+  <button type="button" id="mute" aria-label="Mute sound" title="Sound on/off">🔊</button>
+</div>
+<script id="sb-logic">
+// Pure game logic — no DOM. Unit-tested by tests/logic.test.mjs.
+(function () {
+  const COMBO_WINDOW_MS = 400;
+  const MAX_ANGLE = 0.7;
+  const WORDS = ["POW!", "BAM!", "WHAM!", "BOOM!", "SMACK!", "KAPOW!", "THWACK!", "OOF!"];
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  function comboStep(state, t) {
+    const count = t - state.lastT <= COMBO_WINDOW_MS ? state.count + 1 : 1;
+    return { count, best: Math.max(state.best, count), lastT: t };
+  }
+
+  function rageLevel(count) {
+    return count >= 25 ? 2 : count >= 10 ? 1 : 0;
+  }
+
+  function damageStage(punches) {
+    return punches >= 80 ? 3 : punches >= 40 ? 2 : punches >= 15 ? 1 : 0;
+  }
+
+  function timeLeft(startMs, nowMs, durationSec) {
+    return Math.max(0, durationSec - (nowMs - startMs) / 1000);
+  }
+
+  function isFinalSeconds(left) {
+    return left > 0 && left <= 5;
+  }
+
+  function stepPendulum(s, dt, opts) {
+    const o = Object.assign({ gravity: 9.8, length: 1.6, damping: 1.8 }, opts);
+    dt = clamp(dt, 0, 0.05);
+    let vel = s.vel + (-(o.gravity / o.length) * Math.sin(s.angle) - o.damping * s.vel) * dt;
+    let angle = s.angle + vel * dt;
+    if (Math.abs(angle) > MAX_ANGLE) { angle = Math.sign(angle) * MAX_ANGLE; vel *= -0.3; }
+    return { angle, vel };
+  }
+
+  function applyImpulse(s, hitX, strength) {
+    const dir = hitX === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(hitX);
+    return { angle: s.angle, vel: s.vel - dir * (0.35 + 0.65 * strength) };
+  }
+
+  function computeStats({ punches, durationSec, bestCombo }) {
+    const pps = durationSec > 0 ? Math.round((punches / durationSec) * 10) / 10 : 0;
+    const stressReleased = punches === 0 ? 0 : clamp(Math.round(pps * 10 + bestCombo), 0, 100);
+    return { punches, pps, bestCombo, stressReleased };
+  }
+
+  function cropSquare(w, h) {
+    const size = Math.min(w, h);
+    return { sx: Math.round((w - size) / 2), sy: Math.round((h - size) / 2), size };
+  }
+
+  function fitSize(w, h, max = 512) {
+    const scale = Math.min(1, max / Math.max(w, h));
+    return { w: Math.round(w * scale), h: Math.round(h * scale) };
+  }
+
+  function pickWord(rng) {
+    return WORDS[Math.floor(rng() * WORDS.length) % WORDS.length];
+  }
+
+  globalThis.SBLogic = {
+    comboStep, rageLevel, damageStage, timeLeft, isFinalSeconds,
+    stepPendulum, applyImpulse, computeStats, cropSquare, fitSize, pickWord,
+  };
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const L = globalThis.SBLogic;
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    screen: "setup",
+    faceCanvas: null,
+    durationSec: 30,
+  };
+  globalThis.SB = { state }; // handy for debugging in DevTools
+
+  // ---------- Screens ----------
+  function showScreen(name) {
+    for (const el of document.querySelectorAll(".screen")) el.classList.remove("active");
+    $("screen-" + name).classList.add("active");
+    state.screen = name;
+  }
+
+  // ---------- Setup: photo ----------
+  const drop = $("drop"), fileInput = $("file"), errorEl = $("error"), fightBtn = $("fight");
+
+  function showError(msg) {
+    errorEl.textContent = msg || " ";
+    errorEl.classList.toggle("show", !!msg);
+  }
+
+  function decodeImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+      img.src = url;
+    });
+  }
+
+  async function loadPhoto(file) {
+    const BAD = "That doesn't look like a photo — try a JPG or PNG.";
+    if (!file || !file.type.startsWith("image/")) { showError(BAD); return; }
+    let img;
+    try { img = await decodeImage(file); } catch { showError(BAD); return; }
+    if (!img.naturalWidth || !img.naturalHeight) { showError(BAD); return; }
+
+    const crop = L.cropSquare(img.naturalWidth, img.naturalHeight);
+    const out = L.fitSize(crop.size, crop.size, 512);
+    const face = document.createElement("canvas");
+    face.width = out.w; face.height = out.h;
+    const fctx = face.getContext("2d");
+    fctx.imageSmoothingQuality = "high";
+    fctx.drawImage(img, crop.sx, crop.sy, crop.size, crop.size, 0, 0, out.w, out.h);
+    state.faceCanvas = face;
+
+    const pv = $("preview"), pctx = pv.getContext("2d");
+    pctx.clearRect(0, 0, pv.width, pv.height);
+    pctx.drawImage(face, 0, 0, pv.width, pv.height);
+    drop.classList.add("has-photo");
+    showError("");
+    fightBtn.disabled = false;
+  }
+
+  drop.addEventListener("click", () => fileInput.click());
+  drop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files[0]) loadPhoto(fileInput.files[0]);
+    fileInput.value = ""; // allow re-picking the same file
+  });
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.add("over");
+  }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.remove("over");
+  }));
+  drop.addEventListener("drop", (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    loadPhoto(f);
+  });
+  // Dropping a file elsewhere on the page shouldn't navigate away from the game.
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
+
+  // ---------- Setup: duration ----------
+  for (const b of document.querySelectorAll(".duration button")) {
+    b.addEventListener("click", () => {
+      for (const o of document.querySelectorAll(".duration button")) {
+        const on = o === b;
+        o.classList.toggle("selected", on);
+        o.setAttribute("aria-checked", on);
+      }
+      state.durationSec = Number(b.dataset.sec);
+    });
+  }
+
+  // =====================================================================
+  // Audio — all sounds synthesized with Web Audio; silently no-ops if unavailable.
+  // =====================================================================
+  const sfx = (() => {
+    let ac = null, master = null, noise = null, muted = false;
+    try { muted = localStorage.getItem("sb-muted") === "1"; } catch {}
+
+    function init() {
+      try {
+        if (!ac) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          ac = new AC();
+          master = ac.createGain();
+          master.gain.value = muted ? 0 : 0.8;
+          master.connect(ac.destination);
+          noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+          const d = noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ac.state === "suspended") ac.resume();
+      } catch { ac = null; }
+    }
+    const ready = () => ac && ac.state !== "closed";
+
+    function env(gainNode, t, peak, attack, decay) {
+      const g = gainNode.gain;
+      g.setValueAtTime(0.0001, t);
+      g.exponentialRampToValueAtTime(peak, t + attack);
+      g.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    }
+
+    function noiseSource(t, dur) {
+      const s = ac.createBufferSource();
+      s.buffer = noise; s.loop = true;
+      s.start(t, Math.random() * 0.5); s.stop(t + dur);
+      return s;
+    }
+
+    function punch(rage = 0) {
+      if (!ready()) return;
+      try {
+        const t = ac.currentTime, pitch = 0.85 + Math.random() * 0.3, loud = 1 + rage * 0.25;
+        // slap: filtered noise burst
+        const n = noiseSource(t, 0.15);
+        const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1100 + Math.random() * 600;
+        const ng = ac.createGain(); env(ng, t, 0.7 * loud, 0.003, 0.11);
+        n.connect(lp).connect(ng).connect(master);
+        // thud: falling sine
+        const o = ac.createOscillator(); o.type = "sine";
+        o.frequency.setValueAtTime(150 * pitch, t);
+        o.frequency.exponentialRampToValueAtTime(48 * pitch, t + 0.16);
+        const og = ac.createGain(); env(og, t, 0.95 * loud, 0.004, 0.2);
+        o.connect(og).connect(master); o.start(t); o.stop(t + 0.25);
+      } catch {}
+    }
+
+    function bell(strikes = 2) {
+      if (!ready()) return;
+      try {
+        for (let k = 0; k < strikes; k++) {
+          const t = ac.currentTime + k * 0.28;
+          for (const [ratio, vol] of [[1, 0.35], [2.76, 0.18], [5.4, 0.08]]) {
+            const o = ac.createOscillator(); o.type = "sine"; o.frequency.value = 760 * ratio;
+            const g = ac.createGain(); env(g, t, vol, 0.002, 1.4);
+            o.connect(g).connect(master); o.start(t); o.stop(t + 1.5);
+          }
+        }
+      } catch {}
+    }
+
+    // Crowd cheer: a chorus of rising "yeahhh" voices + a crowd-noise bed + a whistle,
+    // all on one bus with a swell envelope. (Bandpassed noise alone was ~25 dB below
+    // the punch thuds and got drowned out — keep this bus loud.)
+    function cheer() {
+      if (!ready()) return;
+      try {
+        const t = ac.currentTime, dur = 2.2;
+        const bus = ac.createGain();
+        bus.gain.setValueAtTime(0.0001, t);
+        bus.gain.exponentialRampToValueAtTime(1, t + 0.2);
+        bus.gain.setValueAtTime(1, t + 1.1);
+        bus.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        const comp = ac.createDynamicsCompressor();
+        bus.connect(comp).connect(master);
+
+        // crowd-noise bed, amplitude-wobbled so it reads as many people, not static
+        const n = noiseSource(t, dur);
+        const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 0.5;
+        const ng = ac.createGain(); ng.gain.value = 1.6;
+        const lfo = ac.createOscillator(); lfo.frequency.value = 9;
+        const lg = ac.createGain(); lg.gain.value = 0.6;
+        lfo.connect(lg).connect(ng.gain); lfo.start(t); lfo.stop(t + dur);
+        n.connect(bp).connect(ng).connect(bus);
+
+        // voices through "ahh" formant filters
+        const f1 = ac.createBiquadFilter(); f1.type = "bandpass"; f1.frequency.value = 750; f1.Q.value = 3;
+        const f2 = ac.createBiquadFilter(); f2.type = "bandpass"; f2.frequency.value = 1200; f2.Q.value = 4;
+        const vg = ac.createGain(); vg.gain.value = 2.2;
+        f1.connect(vg); f2.connect(vg); vg.connect(bus);
+        for (let i = 0; i < 9; i++) {
+          const st = t + Math.random() * 0.25;
+          const base = 170 + Math.random() * 260;
+          const o = ac.createOscillator(); o.type = "sawtooth";
+          o.frequency.setValueAtTime(base, st);
+          o.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.2), st + 0.45);
+          o.frequency.exponentialRampToValueAtTime(base * 1.1, st + dur - 0.3);
+          const vib = ac.createOscillator(); vib.frequency.value = 5 + Math.random() * 2;
+          const vd = ac.createGain(); vd.gain.value = base * 0.025;
+          vib.connect(vd).connect(o.frequency);
+          const og = ac.createGain(); og.gain.value = 0.16;
+          o.connect(og); og.connect(f1); og.connect(f2);
+          o.start(st); o.stop(t + dur); vib.start(st); vib.stop(t + dur);
+        }
+
+        // stadium whistle
+        const w = ac.createOscillator(); w.type = "sine";
+        const ws = t + 0.15;
+        w.frequency.setValueAtTime(1700, ws);
+        w.frequency.exponentialRampToValueAtTime(2700, ws + 0.25);
+        w.frequency.setValueAtTime(2700, ws + 0.5);
+        w.frequency.exponentialRampToValueAtTime(2000, ws + 0.75);
+        const wg = ac.createGain(); env(wg, ws, 0.18, 0.03, 0.75);
+        w.connect(wg).connect(bus); w.start(ws); w.stop(ws + 0.85);
+      } catch {}
+    }
+
+    function tick(fast) {
+      if (!ready()) return;
+      try {
+        const t = ac.currentTime;
+        const o = ac.createOscillator(); o.type = "square"; o.frequency.value = fast ? 2100 : 1700;
+        const g = ac.createGain(); env(g, t, 0.12, 0.002, 0.04);
+        o.connect(g).connect(master); o.start(t); o.stop(t + 0.06);
+      } catch {}
+    }
+
+    function setMuted(m) {
+      muted = m;
+      try { localStorage.setItem("sb-muted", m ? "1" : "0"); } catch {}
+      if (master) master.gain.setTargetAtTime(m ? 0 : 0.8, ac.currentTime, 0.01);
+    }
+
+    return { init, punch, bell, cheer, tick, setMuted, isMuted: () => muted };
+  })();
+
+  const muteBtn = $("mute");
+  function renderMute() {
+    const m = sfx.isMuted();
+    muteBtn.textContent = m ? "🔇" : "🔊";
+    muteBtn.setAttribute("aria-label", m ? "Unmute sound" : "Mute sound");
+  }
+  muteBtn.addEventListener("click", () => { sfx.init(); sfx.setMuted(!sfx.isMuted()); renderMute(); muteBtn.blur(); });
+  muteBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+  renderMute();
+
+  // =====================================================================
+  // Round
+  // =====================================================================
+  const canvas = $("game");
+  const ctx = canvas.getContext("2d");
+  const view = { w: 0, h: 0, dpr: 1, bg: null };
+  state.punchListeners = []; // (info) => void, info = {x, y, hitX, hitY, combo, rage, punches, glove}
+  state.endListeners = [];   // (round) => void
+  state.round = null;
+
+  // ---- layout (recomputed on resize) ----
+  function layout() {
+    const { w, h } = view;
+    const bagH = Math.min(h * 0.56, 440);
+    const bagW = bagH * 0.56;
+    const chainLen = Math.max(40, h * 0.1);
+    return {
+      pivotX: w / 2, pivotY: -6,
+      chainLen, bagW, bagH,
+      faceCy: chainLen + bagH * 0.34,   // face center, in bag-local coords
+      faceR: bagW * 0.42,
+      gloveScale: Math.min(w, h) / 620,
+    };
+  }
+
+  function resize() {
+    view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    view.w = window.innerWidth; view.h = window.innerHeight;
+    canvas.width = Math.round(view.w * view.dpr);
+    canvas.height = Math.round(view.h * view.dpr);
+    view.bg = buildBackground();
+  }
+  window.addEventListener("resize", () => { if (state.round) resize(); });
+
+  // ---- static background, cached to an offscreen canvas ----
+  function buildBackground() {
+    const { w, h, dpr } = view;
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const g = c.getContext("2d");
+    g.scale(dpr, dpr);
+    const floorY = h * 0.78;
+
+    // brick wall
+    g.fillStyle = "#5a2a4a"; g.fillRect(0, 0, w, floorY);
+    const bw = 78, bh = 32;
+    for (let row = 0, y = 0; y < floorY; row++, y += bh) {
+      for (let x = (row % 2) * -bw / 2; x < w; x += bw) {
+        const shade = 0.85 + ((row * 7 + Math.round(x / bw) * 13) % 5) * 0.04;
+        g.fillStyle = `rgb(${Math.round(140 * shade)},${Math.round(62 * shade)},${Math.round(82 * shade)})`;
+        g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+      }
+    }
+    // floor
+    const fg = g.createLinearGradient(0, floorY, 0, h);
+    fg.addColorStop(0, "#3a2350"); fg.addColorStop(1, "#140a22");
+    g.fillStyle = fg; g.fillRect(0, floorY, w, h - floorY);
+    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, floorY, w, 6);
+
+    // ring ropes
+    const ropes = ["#ff3b3b", "#ffffff", "#3b6bff"];
+    ropes.forEach((col, i) => {
+      const y = floorY - 30 - i * 34;
+      g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 9;
+      g.beginPath(); g.moveTo(0, y + 4); g.lineTo(w, y + 4); g.stroke();
+      g.strokeStyle = col; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    });
+
+    // spotlight + vignette
+    const sp = g.createRadialGradient(w / 2, h * 0.35, 0, w / 2, h * 0.35, Math.max(w, h) * 0.7);
+    sp.addColorStop(0, "rgba(255,240,200,.28)");
+    sp.addColorStop(0.45, "rgba(255,200,150,.06)");
+    sp.addColorStop(1, "rgba(10,0,25,.75)");
+    g.fillStyle = sp; g.fillRect(0, 0, w, h);
+
+    // bag shadow on floor
+    g.fillStyle = "rgba(0,0,0,.35)";
+    g.beginPath(); g.ellipse(w / 2, floorY + 30, Math.min(w, h) * 0.16, 16, 0, 0, Math.PI * 2); g.fill();
+    return c;
+  }
+
+  // ---- drawing helpers ----
+  function roundRectPath(g, x, y, w, h, rTop, rBot) {
+    g.beginPath();
+    g.moveTo(x + rTop, y);
+    g.lineTo(x + w - rTop, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + rTop);
+    g.lineTo(x + w, y + h - rBot);
+    g.quadraticCurveTo(x + w, y + h, x + w - rBot, y + h);
+    g.lineTo(x + rBot, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - rBot);
+    g.lineTo(x, y + rTop);
+    g.quadraticCurveTo(x, y, x + rTop, y);
+    g.closePath();
+  }
+
+  function drawChain(g, len) {
+    g.lineWidth = 5; g.strokeStyle = "#9aa3b5";
+    for (let y = 0; y < len - 8; y += 16) {
+      g.beginPath();
+      if ((y / 16) % 2 === 0) g.ellipse(0, y + 8, 6, 10, 0, 0, Math.PI * 2);
+      else { g.moveTo(0, y); g.lineTo(0, y + 16); }
+      g.stroke();
+    }
+  }
+
+  function drawBag(g, L2, r) {
+    const { bagW, bagH, chainLen } = L2;
+    if (!r.ko) drawChain(g, chainLen); // after K.O. the chain has snapped
+    // squash & stretch around bag center
+    const cy = chainLen + bagH / 2;
+    const sq = r.squash;
+    g.save();
+    g.translate(0, cy);
+    g.scale(1 + 0.12 * sq, 1 - 0.07 * sq);
+    g.translate(0, -cy);
+
+    const x = -bagW / 2, y = chainLen;
+    // top cap
+    g.fillStyle = "#2b2b38";
+    roundRectPath(g, x + bagW * 0.12, y - 14, bagW * 0.76, 22, 8, 4); g.fill();
+    // leather body
+    const lg = g.createLinearGradient(x, 0, x + bagW, 0);
+    lg.addColorStop(0, "#7a0d17"); lg.addColorStop(0.22, "#e8303d");
+    lg.addColorStop(0.5, "#c81e2c"); lg.addColorStop(1, "#5c0610");
+    g.fillStyle = lg;
+    roundRectPath(g, x, y, bagW, bagH, bagW * 0.22, bagW * 0.5); g.fill();
+    g.lineWidth = 5; g.strokeStyle = "#2a0408"; g.stroke();
+    // stitch bands
+    g.save();
+    roundRectPath(g, x, y, bagW, bagH, bagW * 0.22, bagW * 0.5); g.clip();
+    g.setLineDash([7, 6]); g.lineWidth = 2; g.strokeStyle = "rgba(255,220,200,.55)";
+    for (const f of [0.08, 0.66, 0.9]) {
+      g.beginPath(); g.moveTo(x, y + bagH * f); g.lineTo(x + bagW, y + bagH * f); g.stroke();
+    }
+    g.setLineDash([]);
+    // highlight
+    g.fillStyle = "rgba(255,255,255,.18)";
+    g.beginPath(); g.ellipse(x + bagW * 0.24, y + bagH * 0.5, bagW * 0.07, bagH * 0.36, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    drawFace(g, L2, r);
+    g.restore();
+  }
+
+  function drawFace(g, L2, r) {
+    const { faceCy, faceR } = L2;
+    g.save();
+    // face squish on impact (on top of the whole-bag squash)
+    const fs = r.faceSquish;
+    g.translate(0, faceCy); g.scale(1 + 0.16 * fs, 1 - 0.12 * fs); g.translate(0, -faceCy);
+    g.save();
+    g.beginPath(); g.arc(0, faceCy, faceR, 0, Math.PI * 2); g.clip();
+    g.drawImage(state.faceCanvas, -faceR, faceCy - faceR, faceR * 2, faceR * 2);
+    // curvature shading so it looks wrapped onto the bag
+    const sh = g.createRadialGradient(-faceR * 0.3, faceCy - faceR * 0.3, faceR * 0.2, 0, faceCy, faceR);
+    sh.addColorStop(0, "rgba(255,255,255,.12)");
+    sh.addColorStop(0.7, "rgba(0,0,0,0)");
+    sh.addColorStop(1, "rgba(60,0,10,.45)");
+    g.fillStyle = sh; g.fillRect(-faceR, faceCy - faceR, faceR * 2, faceR * 2);
+    const stage = L.damageStage(r.punches);
+    if (stage >= 3) drawSwirlyEyes(g, faceR, faceCy);
+    if (stage >= 2) drawBandage(g, faceR, faceCy);
+    g.restore();
+    g.lineWidth = 6; g.strokeStyle = "#2a0408";
+    g.beginPath(); g.arc(0, faceCy, faceR, 0, Math.PI * 2); g.stroke();
+    if (stage >= 1) drawDizzyStars(g, faceR, faceCy, performance.now(), stage);
+    g.restore();
+  }
+
+  // ---- face damage overlays (bag-local coords) ----
+  function starPath(g, x, y, R, rot) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 ? R * 0.45 : R;
+      const a = rot + (i * Math.PI) / 5 - Math.PI / 2;
+      g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    g.closePath();
+  }
+
+  function drawDizzyStars(g, faceR, faceCy, now, stage) {
+    const n = stage >= 3 ? 5 : 3;
+    const cy = faceCy - faceR * 1.02;
+    for (let i = 0; i < n; i++) {
+      const a = now / 450 + (i * Math.PI * 2) / n;
+      const x = Math.cos(a) * faceR * 0.85;
+      const y = cy + Math.sin(a) * faceR * 0.18;
+      const s = faceR * 0.13 * (0.8 + 0.2 * Math.sin(a)); // smaller when "behind"
+      starPath(g, x, y, s, a);
+      g.fillStyle = "#ffd23f"; g.fill();
+      g.lineWidth = 3; g.strokeStyle = "#1b1030"; g.stroke();
+    }
+  }
+
+  function drawBandage(g, faceR, faceCy) {
+    g.save();
+    g.translate(faceR * 0.38, faceCy - faceR * 0.45);
+    for (const rot of [0.7, -0.7]) {
+      g.save(); g.rotate(rot);
+      roundRectPath(g, -faceR * 0.3, -faceR * 0.085, faceR * 0.6, faceR * 0.17, 6, 6);
+      g.fillStyle = "#f2c79a"; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = "#7a4a22"; g.stroke();
+      g.fillStyle = "#e0a877";
+      g.fillRect(-faceR * 0.08, -faceR * 0.085, faceR * 0.16, faceR * 0.17);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  function drawSwirlyEyes(g, faceR, faceCy) {
+    for (const side of [-1, 1]) {
+      const ex = side * faceR * 0.34, ey = faceCy - faceR * 0.12, R = faceR * 0.2;
+      g.fillStyle = "rgba(255,255,255,.92)";
+      g.beginPath(); g.arc(ex, ey, R, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = "#1b1030"; g.stroke();
+      g.beginPath();
+      for (let t = 0; t < Math.PI * 6; t += 0.2) {
+        const rr = (t / (Math.PI * 6)) * R * 0.85;
+        g.lineTo(ex + Math.cos(t * side) * rr, ey + Math.sin(t * side) * rr);
+      }
+      g.stroke();
+    }
+  }
+
+  function drawGlove(g, x, y, scale, flip, angle) {
+    g.save();
+    g.translate(x, y); g.rotate(angle); g.scale(scale * (flip ? -1 : 1), scale);
+    // cuff
+    g.fillStyle = "#f4f4f4"; g.strokeStyle = "#1b1030"; g.lineWidth = 5;
+    roundRectPath(g, -36, 40, 72, 70, 10, 10); g.fill(); g.stroke();
+    g.strokeStyle = "#c9c9d6"; g.lineWidth = 3;
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-20, 58 + i * 16); g.lineTo(20, 52 + i * 16); g.stroke(); }
+    // fist
+    const gg = g.createRadialGradient(-18, -30, 6, 0, 0, 80);
+    gg.addColorStop(0, "#ff7676"); gg.addColorStop(0.5, "#e8202e"); gg.addColorStop(1, "#8a0612");
+    g.fillStyle = gg; g.strokeStyle = "#1b1030"; g.lineWidth = 5;
+    g.beginPath(); g.ellipse(0, -8, 58, 62, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    // thumb
+    g.beginPath(); g.ellipse(46, 14, 18, 30, -0.4, 0, Math.PI * 2); g.fill(); g.stroke();
+    // shine
+    g.fillStyle = "rgba(255,255,255,.4)";
+    g.beginPath(); g.ellipse(-22, -34, 14, 22, -0.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function drawClock(g, left, total, now) {
+    const R = 50, x = view.w - R - 28, y = R + 26;
+    const final = L.isFinalSeconds(left);
+    const pulse = final ? 1 + 0.08 * Math.sin(now / 80) : 1;
+    g.save();
+    g.translate(x, y); g.scale(pulse, pulse);
+    g.fillStyle = "#1b1030"; g.beginPath(); g.arc(4, 5, R + 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = final && Math.floor(now / 250) % 2 ? "#ff3b3b" : "#fff";
+    g.beginPath(); g.arc(0, 0, R + 8, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 5; g.strokeStyle = "#1b1030"; g.stroke();
+    // remaining ring
+    g.lineWidth = 12; g.lineCap = "round";
+    g.strokeStyle = final ? "#b30010" : "#3be8ff";
+    g.beginPath(); g.arc(0, 0, R - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (left / total)); g.stroke();
+    g.fillStyle = "#1b1030";
+    g.font = `44px Impact, "Arial Black", sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(String(Math.ceil(left)), 0, 3);
+    g.restore();
+  }
+
+  function outlinedText(g, text, x, y, size, fill, stroke = "#1b1030", align = "left") {
+    g.font = `${size}px Impact, "Arial Black", sans-serif`;
+    g.textAlign = align; g.textBaseline = "middle";
+    g.lineJoin = "round"; g.lineWidth = Math.max(4, size / 7); g.strokeStyle = stroke;
+    g.strokeText(text, x, y); g.fillStyle = fill; g.fillText(text, x, y);
+  }
+
+  function drawHud(g, r, now) {
+    outlinedText(g, `PUNCHES ${r.punches}`, 26, 44, 34, "#ffd23f");
+    // combo meter
+    const combo = now - r.combo.lastT <= 400 ? r.combo.count : 0;
+    const bx = 26, by = 78, bw = 240, bh = 22;
+    g.fillStyle = "#1b1030"; roundRectPath(g, bx - 4, by - 4, bw + 8, bh + 8, 10, 10); g.fill();
+    const fill = Math.min(combo, 25) / 25;
+    if (fill > 0) {
+      const cg = g.createLinearGradient(bx, 0, bx + bw, 0);
+      cg.addColorStop(0, "#ffd23f"); cg.addColorStop(0.4, "#ff8a00"); cg.addColorStop(1, "#ff2b2b");
+      g.fillStyle = cg; roundRectPath(g, bx, by, Math.max(14, bw * fill), bh, 7, 7); g.fill();
+    }
+    // threshold tick at x10
+    g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(bx + bw * (10 / 25) - 1, by, 2, bh);
+    if (combo >= 2) outlinedText(g, `COMBO x${combo}`, bx, by + bh + 26, 26, "#fff");
+  }
+
+  // ---- round lifecycle ----
+  function startRound() {
+    if (!state.faceCanvas) return;
+    sfx.init(); // FIGHT click is the user gesture browsers require before audio
+    sfx.bell(2);
+    showScreen("round");
+    if (document.activeElement) document.activeElement.blur();
+    resize();
+    state.round = {
+      active: true,
+      startMs: performance.now(),
+      durationSec: state.durationSec,
+      punches: 0,
+      combo: { count: 0, best: 0, lastT: -Infinity },
+      bag: { angle: 0, vel: 0 },
+      squash: 0,
+      nextGlove: 0, // 0 = left, 1 = right
+      gloves: [{ t: 1, tx: 0, ty: 0 }, { t: 1, tx: 0, ty: 0 }], // t: 0..1 punch animation progress
+      bannerT: 0,
+      // effects
+      shake: 0, hitStop: 0, faceSquish: 0,
+      texts: [], parts: [],
+      rageGlow: 0, rageShown: 0, rageBanner: null,
+      lastTick: -1,
+    };
+    lastFrame = performance.now();
+    if (!rafId) rafId = requestAnimationFrame(frame);
+  }
+  fightBtn.addEventListener("click", startRound);
+
+  function endRound() {
+    const r = state.round;
+    r.active = false;
+    r.endMs = performance.now();
+    sfx.bell(3);
+    for (const fn of state.endListeners) fn(r);
+  }
+
+  // Converts a point in bag-local coords to screen coords.
+  function bagToScreen(L2, angle, lx, ly) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return { x: L2.pivotX + lx * c - ly * s, y: L2.pivotY + lx * s + ly * c };
+  }
+
+  function punch(clientX, clientY, source) {
+    const r = state.round;
+    if (!r || !r.active) return;
+    const L2 = layout();
+    const a = r.bag.angle;
+    let lx, ly;
+    if (source === "key") {
+      lx = 0; ly = L2.faceCy + (Math.random() - 0.5) * L2.faceR * 0.6;
+    } else {
+      const dx = clientX - L2.pivotX, dy = clientY - L2.pivotY;
+      const c = Math.cos(-a), s = Math.sin(-a);
+      lx = dx * c - dy * s; ly = dx * s + dy * c;
+    }
+    lx = Math.max(-L2.bagW * 0.45, Math.min(L2.bagW * 0.45, lx));
+    ly = Math.max(L2.chainLen + L2.bagH * 0.08, Math.min(L2.chainLen + L2.bagH * 0.9, ly));
+    const hitX = lx / (L2.bagW / 2);
+    const hitY = (ly - (L2.chainLen + L2.bagH / 2)) / (L2.bagH / 2);
+    const p = bagToScreen(L2, a, lx, ly);
+
+    const now = performance.now();
+    r.punches++;
+    r.combo = L.comboStep(r.combo, now);
+    const rage = L.rageLevel(r.combo.count);
+    r.bag = L.applyImpulse(r.bag, hitX, source === "key" ? 0.8 : 0.7 + Math.random() * 0.3);
+    r.squash = 1;
+    const gi = r.nextGlove; r.nextGlove = 1 - gi;
+    r.gloves[gi] = { t: 0, tx: p.x, ty: p.y };
+
+    const info = { x: p.x, y: p.y, hitX, hitY, combo: r.combo.count, rage, punches: r.punches, glove: gi };
+    for (const fn of state.punchListeners) fn(info);
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    punch(e.clientX, e.clientY, "mouse");
+  });
+  window.addEventListener("keydown", (e) => {
+    if (state.screen !== "round") return;
+    if (e.code !== "Space" && e.key !== " ") return;
+    e.preventDefault();
+    if (e.repeat) return; // holding Space = one punch
+    punch(0, 0, "key");
+  });
+
+  // =====================================================================
+  // Effects: shake, hit-stop, comic text, particles, Rage Mode
+  // =====================================================================
+  const TEXT_COLORS = ["#ffd23f", "#3be8ff", "#ff5fa2", "#7dff6a", "#ffffff", "#ff8a00"];
+  const MAX_TEXTS = 12, MAX_PARTS = 300;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function addPart(r, p) {
+    if (r.parts.length >= MAX_PARTS) r.parts.shift();
+    r.parts.push(p);
+  }
+
+  state.punchListeners.push((info) => {
+    const r = state.round;
+    const big = 1 + 0.35 * info.rage;
+    r.shake = Math.min(26, r.shake + 7 + 5 * info.rage);
+    r.hitStop = 0.04;
+    r.faceSquish = 1;
+
+    // comic word
+    if (r.texts.length >= MAX_TEXTS) r.texts.shift();
+    r.texts.push({
+      word: L.pickWord(Math.random), x: info.x + rand(-30, 30), y: info.y - rand(20, 60),
+      rot: rand(-0.35, 0.35), color: TEXT_COLORS[(Math.random() * TEXT_COLORS.length) | 0],
+      size: rand(46, 62) * big, age: 0,
+    });
+
+    // particles
+    const nStars = Math.round(rand(6, 10) * big);
+    for (let i = 0; i < nStars; i++) {
+      const a = rand(0, Math.PI * 2), sp = rand(220, 520) * big;
+      addPart(r, { type: "star", x: info.x, y: info.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 150,
+        rot: rand(0, 6), vr: rand(-10, 10), life: 0, max: rand(0.45, 0.8), size: rand(7, 14) * big,
+        color: info.rage >= 2 ? "#ff5a2b" : info.rage ? "#ffb03b" : "#ffd23f" });
+    }
+    const nSweat = Math.round(rand(3, 5));
+    for (let i = 0; i < nSweat; i++) {
+      const a = rand(-Math.PI * 0.9, -Math.PI * 0.1), sp = rand(200, 380);
+      addPart(r, { type: "sweat", x: info.x, y: info.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        rot: 0, vr: 0, life: 0, max: rand(0.5, 0.8), size: rand(6, 9) });
+    }
+    addPart(r, { type: "dust", x: info.x, y: info.y, vx: 0, vy: 0, rot: 0, vr: 0,
+      life: 0, max: 0.35, size: 30 * big });
+  });
+
+  function updateFx(r, dt, now) {
+    r.shake = Math.max(0, r.shake - dt * 110);
+    r.faceSquish = Math.max(0, r.faceSquish - dt * 9);
+    for (const t of r.texts) t.age += dt;
+    r.texts = r.texts.filter((t) => t.age < 0.6);
+    for (const p of r.parts) {
+      p.life += dt;
+      if (p.type !== "dust") { p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; }
+    }
+    r.parts = r.parts.filter((p) => p.life < p.max);
+
+    // Rage Mode follows the live combo; drops when the combo breaks.
+    const live = r.active && now - r.combo.lastT <= 400 ? r.combo.count : 0;
+    const level = L.rageLevel(live);
+    if (level > r.rageShown) {
+      r.rageBanner = { text: level === 2 ? "MAXIMUM RAGE!!" : "RAGE MODE!", t: 0, level };
+      for (const fn of state.rageListeners) fn(level);
+    }
+    r.rageShown = level;
+    r.rageGlow += (level - r.rageGlow) * Math.min(1, dt * (level > r.rageGlow ? 10 : 2.5));
+    if (r.rageBanner) { r.rageBanner.t += dt; if (r.rageBanner.t > 1.3) r.rageBanner = null; }
+  }
+  state.rageListeners = []; // (level: 1|2) => void
+
+  // ---- sound hooks ----
+  state.punchListeners.push((info) => sfx.punch(info.rage));
+  state.rageListeners.push(() => sfx.cheer());
+  // Clock ticks: once per second in the last 5s, twice per second in the last 3s.
+  function updateTicks(r, now) {
+    if (!r.active) return;
+    const left = L.timeLeft(r.startMs, now, r.durationSec);
+    if (!L.isFinalSeconds(left)) return;
+    const fast = left <= 3;
+    const slot = fast ? Math.ceil(left * 2) + 100 : Math.ceil(left);
+    if (slot !== r.lastTick) { r.lastTick = slot; sfx.tick(fast); }
+  }
+
+  function drawParticles(g, r) {
+    for (const p of r.parts) {
+      const k = p.life / p.max;
+      g.globalAlpha = 1 - k * k;
+      if (p.type === "star") {
+        starPath(g, p.x, p.y, p.size, p.rot);
+        g.fillStyle = p.color; g.fill();
+        g.lineWidth = 2; g.strokeStyle = "#1b1030"; g.stroke();
+      } else if (p.type === "sweat") {
+        const ang = Math.atan2(p.vy, p.vx) - Math.PI / 2;
+        g.save(); g.translate(p.x, p.y); g.rotate(ang);
+        g.beginPath();
+        g.moveTo(0, -p.size * 1.8);
+        g.quadraticCurveTo(p.size, 0, 0, p.size);
+        g.quadraticCurveTo(-p.size, 0, 0, -p.size * 1.8);
+        g.fillStyle = "#8fe3ff"; g.fill();
+        g.lineWidth = 1.5; g.strokeStyle = "#1b6b9a"; g.stroke();
+        g.restore();
+      } else {
+        g.fillStyle = "rgba(255,255,255,.7)";
+        g.beginPath(); g.arc(p.x, p.y, p.size * (0.4 + k * 1.4), 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  function drawTexts(g, r) {
+    for (const t of r.texts) {
+      const a = t.age;
+      const s = a < 0.08 ? 0.3 + (a / 0.08) * 0.95 : a < 0.16 ? 1.25 - ((a - 0.08) / 0.08) * 0.25 : 1;
+      g.save();
+      g.globalAlpha = a > 0.36 ? Math.max(0, 1 - (a - 0.36) / 0.24) : 1;
+      g.translate(t.x, t.y - a * 50); g.rotate(t.rot); g.scale(s, s);
+      outlinedText(g, t.word, 0, 0, t.size, t.color, "#1b1030", "center");
+      g.restore();
+    }
+  }
+
+  function drawRage(g, r, now) {
+    if (r.rageGlow > 0.02) {
+      const { w, h } = view;
+      const flick = r.rageGlow > 1.2 ? 0.75 + Math.random() * 0.25 : 0.85 + 0.15 * Math.sin(now / 90);
+      const alpha = Math.min(1, r.rageGlow) * 0.55 * flick;
+      const col = r.rageGlow > 1.2 ? "255,30,30" : "255,120,0";
+      const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+      gr.addColorStop(0, `rgba(${col},0)`);
+      gr.addColorStop(1, `rgba(${col},${alpha})`);
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }
+    const b = r.rageBanner;
+    if (b) {
+      const s = b.t < 0.15 ? 0.4 + (b.t / 0.15) * 0.8 : 1.2 - Math.min(0.2, (b.t - 0.15));
+      g.save();
+      g.globalAlpha = b.t > 1 ? Math.max(0, 1 - (b.t - 1) / 0.3) : 1;
+      g.translate(view.w / 2 + (b.level === 2 ? rand(-4, 4) : 0), view.h * 0.2); g.rotate(-0.05); g.scale(s, s);
+      outlinedText(g, b.text, 0, 0, b.level === 2 ? 84 : 72, b.level === 2 ? "#ff3b3b" : "#ff8a00", "#1b1030", "center");
+      g.restore();
+    }
+  }
+
+  // =====================================================================
+  // K.O. + results + calm-down
+  // =====================================================================
+  function updateKo(r, dt) {
+    const k = r.ko, L2 = layout();
+    k.t += dt;
+    if (k.t < 0.35) return; // a beat before the chain snaps
+    const floorDrop = Math.max(0, view.h * 0.78 + 24 - (L2.pivotY + L2.chainLen + L2.bagH));
+    k.vy += 2600 * dt;
+    k.drop += k.vy * dt;
+    if (k.drop >= floorDrop) {
+      k.drop = floorDrop;
+      if (k.vy > 250) { k.vy *= -0.3; r.shake = Math.max(r.shake, 16); sfx.punch(0); }
+      else k.vy = 0;
+    }
+    k.tilt += (0.2 - k.tilt) * Math.min(1, dt * 4);
+  }
+
+  state.endListeners.push((r) => {
+    r.ko = { t: 0, drop: 0, vy: 0, tilt: 0 };
+    r.shake = 24;
+    sfx.cheer();
+    later(() => showResults(r), 1600);
+  });
+
+  let timers = [], countRaf = 0;
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function clearLater() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(countRaf); }
+
+  const resultsEl = $("screen-results");
+  function quipFor(pct) {
+    return pct < 30 ? "Warm-up done." : pct < 70 ? "That felt good, didn't it?" : "Absolutely demolished. Feel better?";
+  }
+
+  function showResults(r) {
+    const s = L.computeStats({ punches: r.punches, durationSec: r.durationSec, bestCombo: r.combo.best });
+    resultsEl.dataset.phase = "stats";
+    resultsEl.classList.add("active"); // overlay: the round stays visible underneath
+    state.screen = "results";
+    $("st-quip").innerHTML = "&nbsp;";
+    const t0 = performance.now(), dur = 1400;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      $("st-punches").textContent = Math.round(s.punches * e);
+      $("st-pps").textContent = (s.pps * e).toFixed(1);
+      $("st-combo").textContent = Math.round(s.bestCombo * e);
+      const pct = Math.round(s.stressReleased * e);
+      $("st-pct").textContent = pct + "%";
+      $("st-meter").style.width = pct + "%";
+      if (k < 1) countRaf = requestAnimationFrame(step);
+      else { $("st-quip").textContent = quipFor(s.stressReleased); later(startCalm, 3200); }
+    };
+    countRaf = requestAnimationFrame(step);
+  }
+
+  function startCalm() {
+    resultsEl.dataset.phase = "calm";
+    const circle = $("breath"), text = $("breath-text");
+    circle.classList.remove("in");
+    const CYCLES = 2, HALF = 4000; // 2 × (4s in + 4s out) ≈ 16s
+    for (let i = 0; i < CYCLES; i++) {
+      later(() => { circle.classList.add("in"); text.textContent = "Breathe in"; }, 60 + i * HALF * 2);
+      later(() => { circle.classList.remove("in"); text.textContent = "Breathe out"; }, 60 + i * HALF * 2 + HALF);
+    }
+    later(finishCalm, 60 + CYCLES * HALF * 2);
+  }
+
+  function finishCalm() {
+    clearLater();
+    resultsEl.dataset.phase = "done";
+  }
+
+  $("skip-calm").addEventListener("click", finishCalm);
+  $("again").addEventListener("click", () => { clearLater(); startRound(); });
+  $("newphoto").addEventListener("click", () => {
+    clearLater(); stopLoop(); state.round = null; showScreen("setup");
+  });
+
+  // ---- main loop ----
+  let rafId = 0, lastFrame = 0;
+  function stopLoop() { cancelAnimationFrame(rafId); rafId = 0; }
+
+  function update(dt, now) {
+    const r = state.round;
+    updateTicks(r, now);
+    if (r.active && L.timeLeft(r.startMs, now, r.durationSec) <= 0) endRound();
+    if (r.ko) updateKo(r, dt);
+    if (r.hitStop > 0) { r.hitStop -= dt; return; } // brief freeze on impact; the clock keeps running
+    updateFx(r, dt, now);
+    r.bag = L.stepPendulum(r.bag, dt);
+    r.squash = Math.max(0, r.squash - dt * 6);
+    for (const gl of r.gloves) gl.t = Math.min(1, gl.t + dt / 0.27);
+    r.bannerT += dt;
+  }
+
+  function draw(now) {
+    const r = state.round, L2 = layout(), g = ctx;
+    g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    g.clearRect(0, 0, view.w, view.h);
+    g.save();
+    if (r.shake > 0) g.translate(rand(-r.shake, r.shake), rand(-r.shake, r.shake));
+    g.drawImage(view.bg, -30, -30, view.w + 60, view.h + 60); // oversized so shake never shows edges
+
+    // bag (after K.O.: a snapped chain stub stays up top while the bag falls)
+    if (r.ko) {
+      g.save(); g.translate(L2.pivotX, L2.pivotY);
+      g.rotate(Math.sin(r.ko.t * 6) * 0.3 * Math.max(0, 1 - r.ko.t / 2));
+      drawChain(g, L2.chainLen * 0.45);
+      g.restore();
+    }
+    g.save();
+    g.translate(L2.pivotX, L2.pivotY + (r.ko ? r.ko.drop : 0));
+    g.rotate(r.bag.angle + (r.ko ? r.ko.tilt : 0));
+    drawBag(g, L2, r);
+    g.restore();
+
+    // gloves: rest at the bottom corners, lunge to the hit point and back
+    const bob = Math.sin(now / 260) * 6;
+    [0, 1].forEach((i) => {
+      const gl = r.gloves[i];
+      const side = i === 0 ? -1 : 1;
+      const restX = view.w / 2 + side * Math.max(L2.bagW * 1.15, 150 * L2.gloveScale);
+      const restY = view.h - 40 * L2.gloveScale + (i ? -bob : bob);
+      // out fast (first 45%), back slower
+      const k = gl.t < 0.45 ? gl.t / 0.45 : 1 - (gl.t - 0.45) / 0.55;
+      const ease = 1 - Math.pow(1 - Math.max(0, k), 3);
+      const x = restX + (gl.tx - restX) * ease;
+      const y = restY + (gl.ty + 8 * L2.gloveScale * 0.8 - restY) * ease; // fist center lands on the hit
+      const scale = L2.gloveScale * (1.25 - 0.45 * ease);
+      const tilt = side * (0.35 - 0.3 * ease);
+      drawGlove(g, x, y, scale, i === 1, -tilt);
+    });
+    drawParticles(g, r);
+    drawTexts(g, r);
+    g.restore(); // end shake
+
+    drawRage(g, r, now);
+
+    // HUD
+    const left = r.active ? L.timeLeft(r.startMs, now, r.durationSec) : 0;
+    drawClock(g, left, r.durationSec, now);
+    drawHud(g, r, now);
+
+    // start banner / time-up banner
+    if (r.bannerT < 1) {
+      const s = 1 + Math.max(0, 0.6 - r.bannerT) * 1.5;
+      g.save(); g.globalAlpha = Math.min(1, (1 - r.bannerT) * 3);
+      g.translate(view.w / 2, view.h * 0.5); g.scale(s, s); g.rotate(-0.06);
+      outlinedText(g, "FIGHT!", 0, 0, 110, "#ffd23f", "#1b1030", "center");
+      g.restore();
+    }
+    if (r.ko) {
+      const t = r.ko.t;
+      const s = t < 0.22 ? 3 - 2 * (t / 0.22) : t < 0.32 ? 1 - 0.08 * Math.sin(((t - 0.22) / 0.1) * Math.PI) : 1;
+      g.save();
+      g.globalAlpha = t > 1.4 ? Math.max(0, 1 - (t - 1.4) / 0.4) : Math.min(1, t * 8);
+      g.translate(view.w / 2, view.h * 0.45); g.rotate(-0.08); g.scale(s, s);
+      outlinedText(g, "K.O.!", 0, 0, 160, "#ff3b3b", "#1b1030", "center");
+      g.restore();
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    if (state.round) { update(dt, now); draw(now); }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  Object.assign(globalThis.SB, { showScreen, startRound, punch, layout, view, ctx, outlinedText });
+})();
+</script>
+</body>
+</html>
